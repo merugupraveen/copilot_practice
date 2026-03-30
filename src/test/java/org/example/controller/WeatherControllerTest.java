@@ -93,6 +93,54 @@ class WeatherControllerTest {
     }
     
     @Test
+    @DisplayName("GET /api/v1/weather/current - Should handle invalid city")
+    void testGetCurrentWeather_InvalidCity() throws Exception {
+        // Arrange
+        when(weatherService.getOrCreateLocation(anyString(), anyString(), anyDouble(), anyDouble()))
+                .thenReturn(testLocation);
+        when(weatherService.fetchAndSaveCurrentWeather(any(Location.class)))
+                .thenThrow(new InvalidCityException("City not found for the given coordinates"));
+        
+        // Act & Assert
+        mockMvc.perform(get("/api/v1/weather/current")
+                .param("city", "InvalidCity123")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("City not found"));
+    }
+    
+    @Test
+    @DisplayName("GET /api/v1/weather/current - Should handle API failure")
+    void testGetCurrentWeather_ApiFailure() throws Exception {
+        // Arrange
+        when(weatherService.getOrCreateLocation(anyString(), anyString(), anyDouble(), anyDouble()))
+                .thenReturn(testLocation);
+        when(weatherService.fetchAndSaveCurrentWeather(any(Location.class)))
+                .thenThrow(new WeatherApiException("Weather API unavailable"));
+        
+        // Act & Assert
+        mockMvc.perform(get("/api/v1/weather/current")
+                .param("city", "London")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Weather API unavailable"));
+    }
+    
+    @Test
+    @DisplayName("GET /api/v1/weather/current - Should handle empty city parameter")
+    void testGetCurrentWeather_EmptyCity() throws Exception {
+        // Act & Assert
+        mockMvc.perform(get("/api/v1/weather/current")
+                .param("city", "")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("City parameter is required and cannot be empty"));
+    }
+    
+    @Test
     @DisplayName("GET /api/v1/weather/forecast - Should return forecast")
     void testGetForecast_Success() throws Exception {
         // Arrange

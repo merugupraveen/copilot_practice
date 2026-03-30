@@ -3,6 +3,8 @@ package org.example.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.dto.*;
+import org.example.exception.InvalidCityException;
+import org.example.exception.WeatherApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -42,7 +44,18 @@ public class OpenWeatherMapClient {
             
             if (response == null) {
                 log.warn("Null response from OpenWeatherMap for current weather");
-                return null;
+                throw new WeatherApiException("Received null response from weather API");
+            }
+            
+            // Check API response code
+            if (response.getCod() != null && response.getCod() == 404) {
+                log.warn("City not found: {}", latitude + "," + longitude);
+                throw new InvalidCityException("City not found for the given coordinates");
+            }
+            
+            if (response.getCod() != null && response.getCod() != 200) {
+                log.warn("Weather API error: cod={}, message={}", response.getCod(), response.getName());
+                throw new WeatherApiException("Weather API returned error code: " + response.getCod());
             }
             
             log.debug("Successfully fetched current weather: {}", response.getName());
