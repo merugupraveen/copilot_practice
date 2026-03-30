@@ -10,11 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.dto.*;
-import org.example.entity.Forecast;
-import org.example.entity.Location;
-import org.example.entity.WeatherData;
-import org.example.service.WeatherService;
+import org.example.exception.InvalidCityException;
+import org.example.exception.WeatherApiException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,6 +51,12 @@ public class WeatherController {
             @Parameter(description = "Country code (optional)", example = "GB")
             @RequestParam(required = false) String country) {
         
+        // Input validation
+        if (city == null || city.trim().isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ApiResponse<>(false, "Invalid request", null, "City parameter is required and cannot be empty"));
+        }
+        
         try {
             log.info("Fetching current weather for city: {}", city);
             
@@ -67,10 +70,18 @@ public class WeatherController {
             CurrentWeatherDto dto = mapToCurrentWeatherDto(location, weatherData);
             return ResponseEntity.ok(new ApiResponse<>(true, "Current weather retrieved successfully", dto, null));
             
-        } catch (Exception e) {
-            log.error("Error fetching current weather", e);
+        } catch (InvalidCityException e) {
+            log.warn("Invalid city requested: {}", city, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse<>(false, "Error fetching weather", null, e.getMessage()));
+                    .body(new ApiResponse<>(false, "City not found", null, e.getMessage()));
+        } catch (WeatherApiException e) {
+            log.error("Weather API error for city: {}", city, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, "Weather API unavailable", null, e.getMessage()));
+        } catch (Exception e) {
+            log.error("Unexpected error fetching current weather for city: {}", city, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, "Error fetching weather", null, "An unexpected error occurred"));
         }
     }
     
